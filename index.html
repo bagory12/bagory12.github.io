@@ -80,9 +80,15 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const fmt=n=>Math.round(n).toLocaleString('en');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function nx(ym,k){let [y,m]=ym.split('-').map(Number);m+=k;if(m>12){m=1;y++}if(m<1){m=12;y--}return y+'-'+pad(m)}
-function cycStart(){const d=new Date();let y=d.getFullYear(),m=d.getMonth()+1;if(d.getDate()<23){m--;if(m<1){m=12;y--}}return y+'-'+pad(m)}
+function cycStart0(){const d=new Date();let y=d.getFullYear(),m=d.getMonth()+1;if(d.getDate()<23){m--;if(m<1){m=12;y--}}return y+'-'+pad(m)}
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])};
+function cs(ym){return (S.b.cs&&S.b.cs[ym])||ym+'-'+pad(S.b.cd||23)}
+function ce(ym){const d=pd(cs(nx(ym,1)));d.setDate(d.getDate()-1);return ymd(d)}
+function cycStart(){const t=today(),m=t.slice(0,7);return [nx(m,1),m,nx(m,-1)].find(c=>cs(c)<=t)||nx(m,-1)}
+function fd(s){return +s.slice(8)+' '+MN[+s.slice(5,7)-1]}
 let store=null,ready=false;
-let S={ym:cycStart(),tx:[],b:{inc:27000,save:7000,lim:{...DEF},off:{}},tab:'home',type:'e',w:'c',w2:'v',wb:{}};
+let S={ym:cycStart0(),tx:[],b:{inc:27000,save:7000,lim:{...DEF},off:{}},tab:'home',type:'e',w:'c',w2:'v',wb:{}};
 const sum=(t,c)=>S.tx.filter(x=>x.t==t&&(!c||x.c==c)).reduce((a,x)=>a+x.a,0);
 
 async function initStore(){
@@ -94,9 +100,9 @@ async function initStore(){
 }
 async function loadMonth(ym){
   try{
-    const a=await store.get('m'+ym),b=await store.get('m'+nx(ym,1));
-    const lo=ym+'-23',hi=nx(ym,1)+'-22';
-    S.tx=[...((a&&a.tx)||[]),...((b&&b.tx)||[])].filter(x=>x.d>=lo&&x.d<=hi);
+    const ds=await Promise.all([nx(ym,-1),ym,nx(ym,1)].map(m=>store.get('m'+m)));
+    const lo=cs(ym),hi=ce(ym);
+    S.tx=ds.flatMap(d=>(d&&d.tx)||[]).filter(x=>x.d>=lo&&x.d<=hi);
   }catch(e){S.tx=[];toast('تعذر تحميل الدورة')}
 }
 async function saveDoc(ym,tx){
@@ -118,7 +124,7 @@ function bar(v,max){
   return '<div class="bar '+c+'"><i style="width:'+Math.min(100,p*100)+'%"></i></div>';
 }
 function cycInfo(){
-  const [y,m]=S.ym.split('-').map(Number),a=new Date(y,m-1,23),b=new Date(y,m,23);
+  const a=pd(cs(S.ym)),b=pd(cs(nx(S.ym,1)));
   const t=new Date();t.setHours(0,0,0,0);
   const tot=Math.round((b-a)/864e5),day=Math.round((t-a)/864e5)+1;
   return {tot,day,left:tot-day+1,on:day>=1&&day<=tot};
@@ -188,7 +194,7 @@ async function del(id,el){
 }
 function budv(){
   const lim=S.b.lim,tot=limTot();
-  return '<div class="card"><label for="bi">الدخل المتوقع شهرياً</label><input id="bi" type="number" inputmode="numeric" value="'+S.b.inc+'" onchange="setB(\'inc\',this.value)">'+
+  return cycCard()+'<div class="card"><label for="bi">الدخل المتوقع شهرياً</label><input id="bi" type="number" inputmode="numeric" value="'+S.b.inc+'" onchange="setB(\'inc\',this.value)">'+
   '<label for="bs">هدف الادخار شهرياً</label><input id="bs" type="number" inputmode="numeric" value="'+S.b.save+'" onchange="setB(\'save\',this.value)">'+
   '<div class="k" style="margin-top:10px">إجمالي حدود المصروف '+fmt(tot)+' · الهامش '+fmt(S.b.inc-tot-S.b.save)+'</div></div>'+
   '<div class="card"><div class="k" style="margin-bottom:6px">الحد الأقصى لكل فئة والمصروف الفعلي</div>'+
@@ -240,12 +246,12 @@ function renWal(id,v){
 }
 function addWal(){
   const v=okName(document.getElementById('nw').value);if(!v)return;
-  WAL=[...WAL,['w'+Date.now().toString(36),v]];WN=Object.fromEntries(WAL);saveBudget();render();
+  WAL=[...WAL,['w'+Date.now().toString(36),v]];WN=Object.fromEntries(WAL);saveBudget();render();toast('اتضافت محفظة: '+v);
 }
 function cfgBtn(){
   const rows=t=>CAT[t].map((c,i)=>'<div class="row" style="gap:6px;margin-bottom:6px"><input value="'+esc(c)+'" aria-label="اسم الفئة" onchange="renCat(\''+t+'\','+i+',this.value)"><button class="del '+(S.cd==t+i?'sure':'')+'" onclick="delCat(\''+t+'\','+i+')">'+(S.cd==t+i?'تأكيد؟':'حذف')+'</button></div>').join('')+'<div class="row" style="gap:6px"><input id="nc'+t+'" placeholder="فئة جديدة"><button class="del" style="font-weight:700;color:var(--acc)" onclick="addCat(\''+t+'\')">إضافة</button></div>';
   let o=(S.b.rec&&S.b.rec.length?'<div class="card"><div class="k" style="margin-bottom:8px">عمليات متكررة (بتتسجل لوحدها)</div>'+S.b.rec.map((r,i)=>'<div class="li row"><span>'+(r.t=='i'?'+':r.t=='x'?'⇄ ':'−')+fmt(r.a)+' '+esc(r.n||r.c)+' <span class="k">· يوم '+r.day+'</span></span><button class="del" onclick="delRec('+i+')">حذف</button></div>').join('')+'</div>':'')+'<div class="card"><div class="k" style="margin-bottom:8px">نسخة احتياطية (CSV)</div>'+xbtn()+'<label class="btn" style="margin:10px 0 0;display:block;text-align:center;font-size:14px;background:var(--accb);color:var(--acc)">استيراد من CSV<input type="file" accept=".csv,text/csv" hidden onchange="imp(this)"></label></div>'+bkCard()+'<div class="card"><button class="btn" style="margin:0;background:var(--accb);color:var(--acc)" onclick="S.cfg=!S.cfg;render()">'+(S.cfg?'إخفاء الإعدادات':'إعدادات الفئات والمحافظ')+'</button></div>';
-  if(S.cfg)o+='<div class="card"><div class="k" style="margin-bottom:8px">أسماء المحافظ</div>'+WAL.map(w=>'<div class="row" style="margin-bottom:6px"><input value="'+esc(w[1])+'" aria-label="اسم المحفظة" onchange="renWal(\''+w[0]+'\',this.value)"></div>').join('')+'<div class="row" style="gap:6px"><input id="nw" placeholder="محفظة جديدة"><button class="del" style="font-weight:700;color:var(--acc)" onclick="addWal()">إضافة</button></div></div><div class="card"><div class="k" style="margin-bottom:8px">فئات المصروف</div>'+rows('e')+'</div><div class="card"><div class="k" style="margin-bottom:8px">فئات الدخل</div>'+rows('i')+'</div>';
+  if(S.cfg)o+='<div class="card"><div class="k" style="margin-bottom:8px">أسماء المحافظ</div>'+AW().map(w=>'<div class="row" style="gap:6px;margin-bottom:6px"><input value="'+esc(w[1])+'" aria-label="اسم المحفظة" onchange="renWal(\''+w[0]+'\',this.value)">'+(w[0]=='sv'?'':'<button class="del '+(S.wd==w[0]?'sure':'')+'" onclick="delWal(\''+w[0]+'\')">'+(S.wd==w[0]?'تأكيد؟':'حذف')+'</button>')+'</div>').join('')+archList()+'<div class="row" style="gap:6px"><input id="nw" placeholder="محفظة جديدة"><button class="del" style="font-weight:700;color:var(--acc)" onclick="addWal()">إضافة</button></div></div><div class="card"><div class="k" style="margin-bottom:8px">فئات المصروف</div>'+rows('e')+'</div><div class="card"><div class="k" style="margin-bottom:8px">فئات الدخل</div>'+rows('i')+'</div>';
   return o;
 }
 async function saveFile(name,text,type){
@@ -268,7 +274,7 @@ async function exportJson(){
 async function restoreObj(o){
   if(!o||o.v!==1||!o.months)throw new Error('bad');
   for(const m of Object.keys(o.months))await store.set('m'+m,o.months[m]);
-  if(o.budget){await store.set('budget',o.budget);S.b=o.budget;S.b.lim={...DEF,...(S.b.lim||{})};S.b.off=S.b.off||{};applyCfg(S.b)}
+  if(o.budget){await store.set('budget',o.budget);S.b=o.budget;S.b.lim={...DEF,...(S.b.lim||{})};S.b.off=S.b.off||{};applyCfg(S.b);S.ym=cycStart()}
   await loadMonth(S.ym);await loadBal();render();
 }
 async function impJson(el){
@@ -328,6 +334,36 @@ function bkCard(){
   return '<div class="card"><div class="k" style="margin-bottom:8px">نسخة احتياطية كاملة (كل البيانات والإعدادات)</div><div class="grid"><button class="btn" style="margin:0;font-size:14px;background:var(--accb);color:var(--acc)" onclick="exportJson()">تصدير JSON</button><label class="btn" style="margin:0;text-align:center;font-size:14px;background:var(--accb);color:var(--acc)">استرجاع JSON<input type="file" accept=".json,application/json" hidden onchange="impJson(this)"></label></div></div>'+
   '<div class="card"><div class="k" style="margin-bottom:8px">جوجل درايف'+(l?' · آخر نسخة '+new Date(l).toLocaleDateString('ar-EG'):'')+'</div><label for="gc">Google Client ID</label><input id="gc" dir="ltr" value="'+esc(gcid())+'" placeholder="xxxx.apps.googleusercontent.com" onchange="setGcid(this.value)"><div class="grid" style="margin-top:10px"><button class="btn" style="margin:0;font-size:14px" onclick="gBackup()">نسخ للدرايف</button><button class="btn" style="margin:0;font-size:14px;background:var(--accb);color:var(--acc)" onclick="gRestore()">استرجاع من الدرايف</button></div></div>';
 }
+function cycCard(){
+  const ov=S.b.cs&&S.b.cs[S.ym];
+  return '<div class="card"><div class="k" style="margin-bottom:8px">بداية الدورة</div><label for="cd">يوم بداية الدورة كل شهر (يوم نزول المرتب)</label><input id="cd" type="number" inputmode="numeric" min="1" max="28" value="'+(S.b.cd||23)+'" onchange="setCd(this.value)"><label for="cso">بداية الدورة المعروضة ('+fd(cs(S.ym))+' – '+fd(ce(S.ym))+') — غيّرها لو المرتب نزل في ميعاد مختلف الشهر ده</label><input id="cso" type="date" value="'+cs(S.ym)+'" onchange="setCs(this.value)">'+(ov?'<button class="del" style="margin-top:6px;font-weight:700;color:var(--acc)" onclick="setCs(\'\')">رجّعها للميعاد العادي</button>':'')+'</div>';
+}
+async function setCd(v){
+  const n=Math.min(28,Math.max(1,parseInt(v)||23));
+  S.b.cd=n;await saveBudget();S.ym=cycStart();await loadMonth(S.ym);render();
+}
+async function setCs(v){
+  S.b.cs=S.b.cs||{};
+  if(!v)delete S.b.cs[S.ym];
+  else{
+    const a=cs(nx(S.ym,-1)),b=cs(nx(S.ym,1));
+    if(v<=a||v>=b){toast('الميعاد لازم يكون بين بداية الدورة اللي قبلها واللي بعدها');render();return}
+    S.b.cs[S.ym]=v;
+  }
+  await saveBudget();await loadMonth(S.ym);render();
+}
+function delWal(id){
+  if(S.wd!=id){S.wd=id;render();setTimeout(()=>{if(S.wd==id){S.wd=null;render()}},3000);return}
+  S.wd=null;
+  const b=(S.b.off||{})[id]!==undefined?bal(id):0;
+  if(Math.abs(b)>=1){toast('رصيدها '+fmt(b)+'، حوّله لمحفظة تانية الأول');render();return}
+  S.b.arch=(S.b.arch||[]).concat([id]);saveBudget();render();
+}
+function resWal(id){S.b.arch=(S.b.arch||[]).filter(x=>x!=id);saveBudget();render()}
+function archList(){
+  const a=WAL.filter(w=>(S.b.arch||[]).includes(w[0]));
+  return a.length?'<div class="k" style="margin:10px 0 6px">محافظ محذوفة (عملياتها القديمة محفوظة)</div>'+a.map(w=>'<div class="row" style="margin-bottom:6px"><span>'+esc(w[1])+'</span><button class="del" style="font-weight:700;color:var(--acc)" onclick="resWal(\''+w[0]+'\')">استرجاع</button></div>').join(''):'';
+}
 function mkFreq(){
   const lo=new Date(Date.now()-90*864e5),lw=lo.getFullYear()+'-'+pad(lo.getMonth()+1)+'-'+pad(lo.getDate());
   const c={};
@@ -367,7 +403,7 @@ function delRec(i){S.b.rec.splice(i,1);saveBudget();render()}
 function trend(){
   if(!S.all)return '';
   const ys=[];for(let k=5;k>=0;k--)ys.push(nx(S.ym,-k));
-  const R=ys.map(ym=>{const lo=ym+'-23',hi=nx(ym,1)+'-22',r={i:0,e:0,s:0};
+  const R=ys.map(ym=>{const lo=cs(ym),hi=ce(ym),r={i:0,e:0,s:0};
     S.all.forEach(x=>{if(x.d<lo||x.d>hi)return;
       if(x.t=='i')r.i+=x.a;else if(x.t=='e')r.e+=x.a;else if(x.t=='s')r.s+=x.a;
       else if(x.t=='x'){if(x.w2=='sv')r.s+=x.a;if(x.w=='sv')r.s-=x.a}});
@@ -452,9 +488,10 @@ function setBal(id,v){
   S.b.off=S.b.off||{};S.b.off[id]=n-(S.wb[id]||0);saveBudget();render();
 }
 function ww(x){return x.t=='x'?'من '+(WN[x.w]||'')+' إلى '+(WN[x.w2]||''):(WN[x.w]||'')}
-function wsel(id,cur){return '<select id="'+id+'">'+WAL.map(w=>'<option value="'+w[0]+'"'+(cur==w[0]?' selected':'')+'>'+w[1]+'</option>').join('')+'</select>'}
+function AW(cur){return WAL.filter(w=>w[0]==cur||!(S.b.arch||[]).includes(w[0]))}
+function wsel(id,cur){return '<select id="'+id+'">'+AW(cur).map(w=>'<option value="'+w[0]+'"'+(cur==w[0]?' selected':'')+'>'+w[1]+'</option>').join('')+'</select>'}
 function wcard(){
-  return '<div class="card"><div class="k" style="margin-bottom:6px">رصيد المحافظ</div>'+WAL.map(w=>{
+  return '<div class="card"><div class="k" style="margin-bottom:6px">رصيد المحافظ</div>'+AW().map(w=>{
     const set=(S.b.off||{})[w[0]]!==undefined,b=bal(w[0]);
     return '<div class="li row"><span>'+w[1]+'</span><span style="display:flex;align-items:center;gap:8px">'+(set?'<b class="a '+(b<0?'e':'')+'">'+fmt(b)+'</b>':'<span class="k">اضبط الرصيد</span>')+'<input class="lim" type="text" inputmode="decimal" placeholder="الرصيد الآن" aria-label="ضبط رصيد '+w[1]+'" onchange="setBal(\''+w[0]+'\',this.value)"></span></div>'}).join('')+'</div>';
 }
@@ -473,7 +510,7 @@ function setB(k,v){S.b[k]=Math.max(0,+v||0);saveBudget();render()}
 function setL(c,v){S.b.lim[c]=Math.max(0,+v||0);saveBudget();render()}
 
 function render(){
-  document.getElementById('ml').textContent='23 '+MN[+S.ym.slice(5)-1]+' – 22 '+MN[+nx(S.ym,1).slice(5)-1];
+  document.getElementById('ml').textContent=fd(cs(S.ym))+' – '+fd(ce(S.ym));
   const m=document.getElementById('main');
   m.innerHTML=S.tab=='home'?home():S.tab=='add'?addv():S.tab=='hist'?hist():budv();
   document.getElementById('nav').innerHTML=[['home','الرئيسية'],['add','إضافة'],['hist','السجل'],['bud','الميزانية']].map(x=>'<button class="'+(S.tab==x[0]?'on':'')+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</button>').join('');
@@ -481,7 +518,7 @@ function render(){
 (async()=>{
   render();
   await initStore();
-  try{const b=await store.get('budget');if(b)S.b={inc:+b.inc||27000,save:+b.save||0,lim:{...DEF,...(b.lim||{})},off:b.off||{},wl:b.wl,cats:b.cats};applyCfg(S.b)}catch(e){}
+  try{const b=await store.get('budget');if(b)S.b={inc:+b.inc||27000,save:+b.save||0,lim:{...DEF,...(b.lim||{})},off:b.off||{},wl:b.wl,cats:b.cats};applyCfg(S.b);S.ym=cycStart()}catch(e){}
   await loadMonth(S.ym);ready=true;render();await applyRec();await loadMonth(S.ym);await loadBal();render();
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
