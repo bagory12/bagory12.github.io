@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.bagory12.budget",
+        "sha256_cert_fingerprints": ["63:61:0C:55:E7:F8:2A:46:54:2D:9F:59:85:91:50:57:6B:E8:A5:BF:7B:E7:D0:01:C1:44:90:93:29:25:1C:83"]
+      }
+    }]
