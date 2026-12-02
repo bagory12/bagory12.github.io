@@ -116,7 +116,7 @@ async function mv(n){
   if(m>12){m=1;y++}if(m<1){m=12;y--}
   S.ym=y+'-'+pad(m);await loadMonth(S.ym);render();
 }
-function go(t){if(t!='add')S.ed=null;S.tab=t;render()}
+function go(t){S.up=null;if(t!='add'){S.ed=null;S.pre=null}S.tab=t;render()}
 function setType(t){S.sv=t=='sv';if(S.sv){t='x';S.w2='sv';if(S.w=='sv')S.w='c'}S.type=t;render()}
 
 function bar(v,max){
@@ -146,20 +146,21 @@ function home(){
   const lim=limTot();
   const top=CAT.e.map(c=>[c,sum('e',c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   const left=inc-exp-sav;
-  return bkWarn()+pace()+warn()+wcard()+wspend()+'<div class="grid"><div class="card"><div class="k">دخل الدورة</div><div class="v i">'+fmt(inc)+'</div><div class="k">المتوقع '+fmt(S.b.inc)+'</div></div><div class="card"><div class="k">صرفت</div><div class="v e">'+fmt(exp)+'</div><div class="k">الحد '+fmt(lim)+'</div></div><div class="card"><div class="k">ادخرت</div><div class="v s">'+fmt(sav)+'</div><div class="k">الهدف '+fmt(S.b.save)+'</div></div><div class="card"><div class="k">فاضل</div><div class="v '+(left<0?'e':'')+'">'+fmt(left)+'</div><div class="k">دخل − صرف − ادخار</div></div></div>'+
+  return bkWarn()+tplDue()+pace()+warn()+wcard()+wspend()+'<div class="grid"><div class="card"><div class="k">دخل الدورة</div><div class="v i">'+fmt(inc)+'</div><div class="k">المتوقع '+fmt(S.b.inc)+'</div></div><div class="card"><div class="k">صرفت</div><div class="v e">'+fmt(exp)+'</div><div class="k">الحد '+fmt(lim)+'</div></div><div class="card"><div class="k">ادخرت</div><div class="v s">'+fmt(sav)+'</div><div class="k">الهدف '+fmt(S.b.save)+'</div></div><div class="card"><div class="k">فاضل</div><div class="v '+(left<0?'e':'')+'">'+fmt(left)+'</div><div class="k">دخل − صرف − ادخار</div></div></div>'+
   '<div class="card"><div class="row"><div><div class="k">المصروف</div><div class="v e">'+fmt(exp)+' <small>من '+fmt(lim)+'</small></div></div></div>'+bar(exp,lim)+'</div>'+
   '<div class="card"><div class="row"><div><div class="k">الادخار</div><div class="v s">'+fmt(sav)+' <small>من '+fmt(S.b.save)+'</small></div></div></div><div class="bar g"><i style="width:'+Math.min(100,S.b.save>0?sav/S.b.save*100:0)+'%"></i></div>'+((S.b.off||{}).sv!==undefined?'<div class="k" style="margin-top:8px">رصيد محفظة '+WN.sv+' دلوقتي: '+fmt(bal('sv'))+'</div>':'<div class="k" style="margin-top:8px">اضبط رصيد محفظة '+WN.sv+' من كارت المحافظ</div>')+'</div>'+
   '<div class="card"><div class="k" style="margin-bottom:6px">المصروف حسب البند (اضغط للتفاصيل)</div>'+(top.length?top.map(x=>'<div class="li"><div class="row"><button class="del" style="font:inherit;color:var(--ink);padding:6px 0" onclick="tg(\''+x[0]+'\')">'+x[0]+(S.open==x[0]?' ▴':' ▾')+'</button><span class="a e">'+fmt(x[1])+'</span></div>'+(S.open==x[0]?det(x[0]):'')+'</div>').join(''):'<div class="empty">لسه مفيش مصاريف الشهر ده</div>')+'</div>'+trend();
 }
 function addv(){
-  const t=S.type,e=S.ed||{};
+  const t=S.type,e=S.ed||S.pre||{};
   return '<div class="seg">'+['e','i','x','sv'].map(k=>'<button class="'+((k=='sv'?(t=='x'&&S.sv):(t==k&&!(k=='x'&&S.sv)))?'on':'')+'" onclick="setType(\''+k+'\')">'+(k=='sv'?'ادخار':TN[k])+'</button>').join('')+'</div>'+chips()+
   '<div class="card"><label for="am">المبلغ (جنيه)</label><input id="am" class="amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off" value="'+(e.a||'')+'">'+
   (t=='x'?'<label for="w1">من محفظة</label>'+wsel('w1',e.w||S.w)+'<label for="w2">إلى محفظة</label>'+wsel('w2',e.w2||S.w2):'<label for="ct">الفئة</label><select id="ct">'+CAT[t].map(c=>'<option'+(e.c==c?' selected':'')+'>'+c+'</option>').join('')+'</select><label for="w1">'+(t=='i'?'المحفظة (الدخل يدخل فيها)':'ادفع من')+'</label>'+wsel('w1',e.w||S.w))+
-  '<label for="nt">ملاحظة (اختياري)</label><input id="nt" type="text" placeholder="مثلاً: كشري" value="'+esc(e.n||'')+'">'+
+  '<label for="nt">ملاحظة (اختياري)</label><input id="nt" type="text" placeholder="مثلاً: كشري" value="'+esc(e.n||(S.pre&&!S.ed?S.pre.name:'')||'')+'">'+
   '<label for="dt">التاريخ</label><input id="dt" type="date" value="'+(e.d||today())+'">'+
+  (t!='x'?'<label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink);font-size:14px"><input id="nb" type="checkbox" style="width:auto"'+(e.nb?' checked':'')+'> سجّلها من غير ما تغيّر رصيد المحفظة (اتخصمت قبل كده)</label>':'')+
   (!S.ed&&t!='s'?'<label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink);font-size:14px"><input id="rp" type="checkbox" style="width:auto"> كرّرها كل شهر في نفس اليوم</label>':'')+
-  '<button class="btn" onclick="add()">'+(S.ed?'حفظ التعديل':'حفظ')+'</button>'+(S.ed?'<button class="btn" style="background:var(--line);color:var(--ink)" onclick="S.ed=null;render()">إلغاء التعديل</button>':'')+'</div>';
+  '<button class="btn" onclick="add()">'+(S.ed?'حفظ التعديل':'حفظ')+'</button>'+((S.ed||S.pre)?'<button class="btn" style="background:var(--line);color:var(--ink)" onclick="S.ed=null;S.pre=null;render()">إلغاء</button>':'')+(!S.ed?'<button class="btn" style="margin-top:8px;background:var(--accb);color:var(--acc)" onclick="saveTpl()">حفظ كنموذج (من غير تسجيل)</button>':'')+'</div>';
 }
 async function add(){
   if(!ready)return;
@@ -169,6 +170,8 @@ async function add(){
   const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:S.type,c:S.type=='x'?'تحويل':document.getElementById('ct').value,w:document.getElementById('w1').value,a:a,n:document.getElementById('nt').value.trim(),d:d};
   if(S.type=='x'){x.w2=document.getElementById('w2').value;if(x.w2==x.w){toast('اختار محفظتين مختلفتين');return}}
   const old=S.ed;let tx=[];
+  if(S.pre)x.tp=S.pre.id;if(old&&old.tp)x.tp=old.tp;
+  const nbe=document.getElementById('nb');if(nbe&&nbe.checked)x.nb=true;
   try{const o=await store.get('m'+ym);tx=(o&&o.tx)||[]}catch(e){toast('تعذر الحفظ');return}
   if(old){x.id=old.id;if(old.d.slice(0,7)==ym)tx=tx.filter(z=>z.id!=old.id)}
   tx=tx.concat([x]);
@@ -176,13 +179,13 @@ async function add(){
   if(old&&old.d.slice(0,7)!=ym){const oy=old.d.slice(0,7);try{const p=await store.get('m'+oy);await saveDoc(oy,((p&&p.tx)||[]).filter(z=>z.id!=old.id))}catch(e){toast('اتحفظت لكن تعذر حذف القديمة')}}
   const rp=document.getElementById('rp');
   if(rp&&rp.checked&&!old){S.b.rec=(S.b.rec||[]).concat([{id:Date.now().toString(36),t:x.t,c:x.c,w:x.w,w2:x.w2,a:x.a,n:x.n,day:Math.min(28,+d.slice(8)),last:ym}]);await saveBudget()}
-  S.ed=null;S.w=x.w;if(x.w2)S.w2=x.w2;await loadMonth(S.ym);await loadBal();toast('تم الحفظ');render();
+  S.ed=null;S.pre=null;S.w=x.w;if(x.w2)S.w2=x.w2;await loadMonth(S.ym);await loadBal();toast('تم الحفظ');render();
 }
 function hist(){
   const q=(S.q||'').trim();
   const l=[...(q?(S.all||S.tx):S.tx)].filter(x=>(!q||(x.n||'').includes(q)||x.c.includes(q))&&(!S.f||x.c==S.f)&&(!S.fw||x.w==S.fw||x.w2==S.fw)).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id>a.id?1:-1);
   if(!l.length)return fsel()+'<div class="card empty">مفيش عمليات في الدورة دي</div>';
-  return fsel()+(q?'<div class="k" style="margin-bottom:8px">'+l.length+' عملية · مصروف '+fmt(l.filter(x=>x.t=='e').reduce((a,x)=>a+x.a,0))+' · دخل '+fmt(l.filter(x=>x.t=='i').reduce((a,x)=>a+x.a,0))+'</div>':'')+'<div class="card">'+l.map(x=>'<div class="li row"><div><div>'+esc(x.c)+(x.n?' <span class="k">· '+esc(x.n)+'</span>':'')+'</div><div class="k">'+x.d.slice(8)+' '+MN[+x.d.slice(5,7)-1]+(q?' '+x.d.slice(0,4):'')+' · '+TN[x.t]+' · '+ww(x)+'</div></div>'+
+  return fsel()+(q?'<div class="k" style="margin-bottom:8px">'+l.length+' عملية · مصروف '+fmt(l.filter(x=>x.t=='e').reduce((a,x)=>a+x.a,0))+' · دخل '+fmt(l.filter(x=>x.t=='i').reduce((a,x)=>a+x.a,0))+'</div>':'')+'<div class="card">'+l.map(x=>'<div class="li row"><div><div>'+esc(x.c)+(x.n?' <span class="k">· '+esc(x.n)+'</span>':'')+'</div><div class="k">'+x.d.slice(8)+' '+MN[+x.d.slice(5,7)-1]+(q?' '+x.d.slice(0,4):'')+' · '+TN[x.t]+' · '+ww(x)+(x.nb?' · بدون تأثير على الرصيد':'')+'</div></div>'+
   '<div style="text-align:left"><div class="a '+x.t+'">'+(x.t=='i'?'+':x.t=='x'?'⇄ ':'−')+fmt(x.a)+'</div><button class="del" onclick="ed(\''+x.id+'\')">تعديل</button><button class="del" onclick="del(\''+x.id+'\',this)">حذف</button></div></div>').join('')+'</div>'+xbtn();
 }
 async function del(id,el){
@@ -334,6 +337,54 @@ function bkCard(){
   return '<div class="card"><div class="k" style="margin-bottom:8px">نسخة احتياطية كاملة (كل البيانات والإعدادات)</div><div class="grid"><button class="btn" style="margin:0;font-size:14px;background:var(--accb);color:var(--acc)" onclick="exportJson()">تصدير JSON</button><label class="btn" style="margin:0;text-align:center;font-size:14px;background:var(--accb);color:var(--acc)">استرجاع JSON<input type="file" accept=".json,application/json" hidden onchange="impJson(this)"></label></div></div>'+
   '<div class="card"><div class="k" style="margin-bottom:8px">جوجل درايف'+(l?' · آخر نسخة '+new Date(l).toLocaleDateString('ar-EG'):'')+'</div><label for="gc">Google Client ID</label><input id="gc" dir="ltr" value="'+esc(gcid())+'" placeholder="xxxx.apps.googleusercontent.com" onchange="setGcid(this.value)"><div class="grid" style="margin-top:10px"><button class="btn" style="margin:0;font-size:14px" onclick="gBackup()">نسخ للدرايف</button><button class="btn" style="margin:0;font-size:14px;background:var(--accb);color:var(--acc)" onclick="gRestore()">استرجاع من الدرايف</button></div></div>';
 }
+function tplDue(){
+  if(!cycInfo().on)return '';
+  const d=(S.b.tpl||[]).filter(t=>t.t!='i'&&!S.tx.some(x=>x.tp==t.id));
+  if(!d.length)return '';
+  return '<div class="card"><div class="k">مدفوعات ثابتة لسه ما اتسجلتش الدورة دي ('+d.length+') · '+fmt(d.reduce((a,t)=>a+t.a,0))+'</div><div style="margin-top:4px">'+d.map(t=>esc(t.name)).join(' · ')+'</div><button class="del" style="margin-top:6px;font-weight:700;color:var(--acc)" onclick="go(\'tpl\')">افتح النماذج</button></div>';
+}
+function tplv(){
+  const T=S.b.tpl||[];
+  const o='<div class="card"><div class="k">نماذج جاهزة للمدفوعات الثابتة (جمعية، إيجار، أقساط، فواتير). "سجّل" بيسألك عن التاريخ وبعدين يكمّل باقي النموذج لوحده، و"عدّل" لو المبلغ اتغير. لإضافة نموذج: املا شاشة الإضافة واضغط "حفظ كنموذج".</div></div>';
+  if(!T.length)return o+'<div class="card empty">لسه مفيش نماذج</div>';
+  return o+'<div class="card">'+T.map(t=>{
+    const p=S.tx.find(x=>x.tp==t.id);
+    return '<div class="li"><div class="row"><div><div>'+esc(t.name)+'</div><div class="k">'+TN[t.t]+' · '+(t.t=='x'?ww(t):(WN[t.w]||''))+' · '+esc(t.c)+''+'</div></div><b class="a '+(t.t=='i'?'i':t.t=='x'?'':'e')+'">'+fmt(t.a)+'</b></div><div class="row" style="margin-top:6px;gap:6px">'+(p?'<span class="k i">✓ اتسجل '+fd(p.d)+'</span>':'')+'<button class="del" style="font-weight:700;color:var(--acc)" onclick="useTpl(\''+t.id+'\',0)">'+(p?'سجّل تاني':'سجّل')+'</button>'+'<button class="del" onclick="useTpl(\''+t.id+'\',1)">عدّل</button><button class="del '+(S.td==t.id?'sure':'')+'" onclick="delTpl(\''+t.id+'\')">'+(S.td==t.id?'تأكيد؟':'حذف')+'</button></div>'+(S.up==t.id?dateRow(t):'')+'</div>'}).join('')+'</div>';
+}
+async function saveTpl(){
+  const a=parseFloat(String(document.getElementById('am').value).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g,''));
+  if(!(a>0)){toast('اكتب مبلغ صحيح');return}
+  const ct=document.getElementById('ct'),n=document.getElementById('nt').value.trim(),d=document.getElementById('dt').value||today();
+  const t={id:'t'+Date.now().toString(36),t:S.type,c:S.type=='x'?'تحويل':ct.value,w:document.getElementById('w1').value,a:a,n:n,name:n||(S.type=='x'?'تحويل':ct.value)};
+  if(S.type=='x'){t.w2=document.getElementById('w2').value;if(t.w2==t.w){toast('اختار محفظتين مختلفتين');return}}
+  const nbe=document.getElementById('nb');if(nbe&&nbe.checked)t.nb=true;
+  S.b.tpl=(S.b.tpl||[]).concat([t]);await saveBudget();
+  S.ed=null;S.pre=null;S.tab='tpl';toast('اتحفظ النموذج: '+t.name);render();
+}
+function dateRow(t){
+  return '<div class="row" style="margin-top:8px;gap:6px"><div style="flex:1"><div class="k">تاريخ الدفع</div><input id="tdd" type="date" value="'+today()+'"></div><button class="del" style="font-weight:700;color:var(--acc)" onclick="recTpl(\''+t.id+'\')">تأكيد</button><button class="del" onclick="S.up=null;render()">إلغاء</button></div>';
+}
+async function useTpl(id,edit){
+  const t=(S.b.tpl||[]).find(x=>x.id==id);if(!t)return;
+  if(edit){S.ed=null;S.pre=t;S.type=t.t;S.sv=false;S.tab='add';render();return}
+  S.up=S.up==id?null:id;render();
+}
+async function recTpl(id){
+  const t=(S.b.tpl||[]).find(x=>x.id==id);if(!t||!ready)return;
+  const el=document.getElementById('tdd'),d=el&&el.value;
+  if(!d){toast('اختار التاريخ');return}
+  const ym=d.slice(0,7);let tx=[];
+  try{const o=await store.get('m'+ym);tx=(o&&o.tx)||[]}catch(e){toast('تعذر الحفظ');return}
+  const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:t.t,c:t.c,w:t.w,a:t.a,n:t.n||t.name,d:d,tp:t.id};
+  if(t.w2)x.w2=t.w2;if(t.nb)x.nb=true;
+  tx.push(x);
+  if(!(await saveDoc(ym,tx)))return;
+  S.up=null;await loadMonth(S.ym);await loadBal();toast('اتسجل: '+t.name+' · '+fd(d));render();
+}
+function delTpl(id){
+  if(S.td!=id){S.td=id;render();setTimeout(()=>{if(S.td==id){S.td=null;render()}},3000);return}
+  S.td=null;S.b.tpl=(S.b.tpl||[]).filter(x=>x.id!=id);saveBudget();render();
+}
 function cycCard(){
   const ov=S.b.cs&&S.b.cs[S.ym];
   return '<div class="card"><div class="k" style="margin-bottom:8px">بداية الدورة</div><label for="cd">يوم بداية الدورة كل شهر (يوم نزول المرتب)</label><input id="cd" type="number" inputmode="numeric" min="1" max="28" value="'+(S.b.cd||23)+'" onchange="setCd(this.value)"><label for="cso">بداية الدورة المعروضة ('+fd(cs(S.ym))+' – '+fd(ce(S.ym))+') — غيّرها لو المرتب نزل في ميعاد مختلف الشهر ده</label><input id="cso" type="date" value="'+cs(S.ym)+'" onchange="setCs(this.value)">'+(ov?'<button class="del" style="margin-top:6px;font-weight:700;color:var(--acc)" onclick="setCs(\'\')">رجّعها للميعاد العادي</button>':'')+'</div>';
@@ -471,7 +522,7 @@ async function loadBal(){
   try{
     const ds=await Promise.all(ms.map(m=>store.get('m'+m)));
     const t={},all=[];WAL.forEach(w=>t[w[0]]=0);
-    ds.forEach(d=>((d&&d.tx)||[]).forEach(x=>{all.push(x);
+    ds.forEach(d=>((d&&d.tx)||[]).forEach(x=>{all.push(x);if(x.nb)return;
       const w=x.w in t?x.w:'c';
       if(x.t=='i')t[w]+=x.a;
       else if(x.t=='x'){t[w]-=x.a;if(x.w2 in t)t[x.w2]+=x.a}
@@ -512,8 +563,8 @@ function setL(c,v){S.b.lim[c]=Math.max(0,+v||0);saveBudget();render()}
 function render(){
   document.getElementById('ml').textContent=fd(cs(S.ym))+' – '+fd(ce(S.ym));
   const m=document.getElementById('main');
-  m.innerHTML=S.tab=='home'?home():S.tab=='add'?addv():S.tab=='hist'?hist():budv();
-  document.getElementById('nav').innerHTML=[['home','الرئيسية'],['add','إضافة'],['hist','السجل'],['bud','الميزانية']].map(x=>'<button class="'+(S.tab==x[0]?'on':'')+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</button>').join('');
+  m.innerHTML=S.tab=='home'?home():S.tab=='add'?addv():S.tab=='tpl'?tplv():S.tab=='hist'?hist():budv();
+  document.getElementById('nav').innerHTML=[['home','الرئيسية'],['add','إضافة'],['tpl','نماذج'],['hist','السجل'],['bud','الميزانية']].map(x=>'<button class="'+(S.tab==x[0]?'on':'')+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</button>').join('');
 }
 (async()=>{
   render();
